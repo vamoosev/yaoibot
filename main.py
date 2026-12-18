@@ -17,7 +17,7 @@ from matplotlib import pyplot, rcParams
 from safebooru import SafebooruBrowser
 from stats_mgr import StatsManager
 
-DEFAULT_TAGS = ["yuri", "2girls"]
+DEFAULT_TAGS = ["yaoi", "2boys"]
 DEFAULT_BLACKLIST = [
     "nude",
     "ass_focus",
@@ -31,14 +31,30 @@ DEFAULT_BLACKLIST = [
     "pervert",
     "topless",
     "child",
+    # keep it sfw: explicit content
+    "penis",
+    "erection",
+    "cum",
+    "anus",
+    "nipples",
+    "pussy",
+    "sex",
+    "bulge",
+    "underwear_only",
+    # keep it yaoi: no girl-focused posts
+    "yuri",
+    "1girl",
+    "2girls",
+    "3girls",
+    "female_focus",
 ]
 
 STAT_PATH = "stat.json"
 AFFIRMATIONS_PATH = "affirmations.json"
 
 parser = argparse.ArgumentParser(
-    prog="yuribot",
-    description="discord bot to serve yuri from safebooru",
+    prog="yaoibot",
+    description="discord bot to serve yaoi from safebooru",
 )
 
 parser.add_argument(
@@ -54,7 +70,7 @@ parser.add_argument(
     "--refresh_time",
     default=5,
     type=float,
-    help="How long the bot should wait (min) before refreshing its yuri cache",
+    help="How long the bot should wait (min) before refreshing its yaoi cache",
 )
 
 parser.add_argument(
@@ -83,7 +99,7 @@ parser.add_argument(
     "-d",
     "--default-tags",
     nargs="*",
-    help="Tags to include in every query (e.g. 'yuri'), separated by spaces",
+    help="Tags to include in every query (e.g. 'yaoi'), separated by spaces",
     default=DEFAULT_TAGS,
 )
 
@@ -134,30 +150,30 @@ async def download_image(session: aiohttp.ClientSession, url) -> bytes:
 
 
 class RepeatView(discord.ui.View):
-    def __init__(self, cog: "YuriBotCog", tags_list):
+    def __init__(self, cog: "YaoiBotCog", tags_list):
         super().__init__()
         self.cog = cog
         self.tags_list = tags_list
 
     @discord.ui.button(label="Repeat", style=discord.ButtonStyle.primary)
     async def repeat_callback(self, _, interaction):
-        await self.cog.send_yuri(
+        await self.cog.send_yaoi(
             interaction.followup.send, self.tags_list, interaction.response.defer
         )
 
 
-class YuriBotCog(discord.Cog):
-    def __init__(self, bot: "YuriBot"):
+class YaoiBotCog(discord.Cog):
+    def __init__(self, bot: "YaoiBot"):
         self.bot = bot
-        self.refresh_yuri.change_interval(minutes=self.bot.refresh_time)
-        self.refresh_yuri.start()
+        self.refresh_yaoi.change_interval(minutes=self.bot.refresh_time)
+        self.refresh_yaoi.start()
 
     @tasks.loop(minutes=1)
-    async def refresh_yuri(self):
+    async def refresh_yaoi(self):
         if not self.bot.post_sent:
             return
 
-        print("\nRefreshing yuri cache...")
+        print("\nRefreshing yaoi cache...")
         await self.bot.browser.update_cache()
         print(f"Refreshed! {await self.bot.browser.get_cache_size()} posts retrieved\n")
 
@@ -176,10 +192,10 @@ class YuriBotCog(discord.Cog):
         await ctx.respond(choice(self.bot.affirmations))
 
     @staticmethod
-    async def autocomplete_yuri(ctx: discord.AutocompleteContext):
+    async def autocomplete_yaoi(ctx: discord.AutocompleteContext):
         tag: str = ctx.options["tags"]
-        cog = ctx.bot.get_cog("YuriBotCog")
-        assert isinstance(cog, YuriBotCog)
+        cog = ctx.bot.get_cog("YaoiBotCog")
+        assert isinstance(cog, YaoiBotCog)
 
         tags = tag.split(",")
 
@@ -203,8 +219,8 @@ class YuriBotCog(discord.Cog):
         return autocomplete_options
 
     @discord.slash_command(
-        name="yuri",
-        description="get random yuri",
+        name="yaoi",
+        description="get random yaoi",
         integration_types={
             discord.IntegrationType.guild_install,
             discord.IntegrationType.user_install,
@@ -215,22 +231,22 @@ class YuriBotCog(discord.Cog):
         type=discord.SlashCommandOptionType.string,
         default="",
         description="Additional tags to filter through, separated by commas (e.g. 'kiss,leash')",
-        autocomplete=discord.utils.basic_autocomplete(autocomplete_yuri),
+        autocomplete=discord.utils.basic_autocomplete(autocomplete_yaoi),
     )
-    async def yuri(self, ctx: discord.ApplicationContext, tags: str):
+    async def yaoi(self, ctx: discord.ApplicationContext, tags: str):
         index = len(tags) if "&" not in tags else tags.index("&")
         tags_list: list = (
             [] if tags == "" else ([tag.strip() for tag in (tags[:index]).split(",")])
         )
 
-        await self.send_yuri(ctx.respond, tags_list, ctx.defer)
+        await self.send_yaoi(ctx.respond, tags_list, ctx.defer)
 
-    async def send_yuri(self, send, tags_list: list, defer):
+    async def send_yaoi(self, send, tags_list: list, defer):
         try:
             response = await self.bot.browser.get_random(*tags_list)
         except IndexError:
             await send(
-                "Could not find any yuri :pensive: Make sure your tags are correct, or try again later!! :3",
+                "Could not find any yaoi :pensive: Make sure your tags are correct, or try again later!! :3",
                 ephemeral=True,
             )
             return
@@ -241,7 +257,7 @@ class YuriBotCog(discord.Cog):
         image_bytes: bytes = await download_image(self.bot.session, image_url)
 
         with io.BytesIO(image_bytes) as buffer:
-            file = discord.File(buffer, f"yuri{os.path.splitext(image_url)[-1]}")
+            file = discord.File(buffer, f"yaoi{os.path.splitext(image_url)[-1]}")
 
             view = RepeatView(self, tags_list)
 
@@ -263,7 +279,7 @@ class YuriBotCog(discord.Cog):
             )
 
             embed = discord.Embed(
-                title="Yuri!!!",
+                title="Yaoi!!!",
                 description=f"Tags used: `{' '.join(tags_list)}`"
                 if tags_list
                 else None,
@@ -275,7 +291,7 @@ class YuriBotCog(discord.Cog):
                 f"{choice(['st', 'nd', 'rd', 'th'])} post :3"
             )
 
-            print(f"Sending yuri #{self.bot.stats.get_posts_sent() + 1}: {image_url}")
+            print(f"Sending yaoi #{self.bot.stats.get_posts_sent() + 1}: {image_url}")
             await send(embed=embed, view=view, file=file)
 
         self.bot.stats.record_post_sent()
@@ -314,7 +330,7 @@ class YuriBotCog(discord.Cog):
             ax.barh(keys[-count:], vals[-count:], color="#cba6f7")
             ax.set_xlabel("Searches")
             ax.set_ylabel("Tag")
-            ax.set_title(f"top {count} yuribot searches by tag")
+            ax.set_title(f"top {count} yaoibot searches by tag")
             ax.set_facecolor("#1e1e2e")
 
             with io.BytesIO() as buffer:
@@ -326,7 +342,7 @@ class YuriBotCog(discord.Cog):
             gc.collect()
 
 
-class YuriBot(discord.Bot):
+class YaoiBot(discord.Bot):
     def __init__(
         self,
         tags: list | tuple,
@@ -362,7 +378,7 @@ class YuriBot(discord.Bot):
 
         self.refresh_time = refresh_time
 
-        self.add_cog(YuriBotCog(self))
+        self.add_cog(YaoiBotCog(self))
 
         try:
             from clicker import ClickerCog
@@ -374,7 +390,7 @@ class YuriBot(discord.Bot):
 
     async def on_ready(self):
         print(f"{self.user} is ready and online!")
-        act = discord.Game("watching yuri")
+        act = discord.Game("watching yaoi")
         await self.change_presence(status=discord.Status.online, activity=act)
 
     async def close(self):
@@ -385,7 +401,7 @@ class YuriBot(discord.Bot):
 
 
 async def main():
-    bot = YuriBot(
+    bot = YaoiBot(
         tags=args.default_tags,
         cache_size=args.cache_size,
         refresh_time=args.refresh_time,
